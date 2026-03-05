@@ -1,4 +1,4 @@
-const API_BASE = 'http://127.0.0.1:5000';
+﻿const API_BASE = 'http://127.0.0.1:5000';
 const LOCAL_RADIUS_KM = 50;
 const DEFAULT_CENTER = { lat: 19.0760, lng: 72.8777 }; // Mumbai
 
@@ -23,6 +23,10 @@ const discoverLngInput = document.getElementById('discover-lng');
 const applyDiscoverCoordsBtn = document.getElementById('apply-discover-coords');
 const organizerLocationInput = document.getElementById('t-location');
 const organizerCoordsEl = document.getElementById('t-location-coords');
+const organizerMapFullscreenBtn = document.getElementById('organizer-map-fullscreen');
+const organizerMapElement = document.getElementById('organizer-map');
+const organizerRegistrationListEl = document.getElementById('organizer-registration-list');
+const loadOrganizerRegistrationsBtn = document.getElementById('load-organizer-registrations-btn');
 
 // New filter elements
 const tournamentSearchInput = document.getElementById('tournament-search');
@@ -124,16 +128,16 @@ function clearAuth() {
 
 function cardTournament(t, index) {
     const distanceText = t.distance === null || t.distance === undefined ? 'Distance unavailable' : `${t.distance} km away`;
-    const entryFeeText = t.entry_fee === 0 ? 'FREE' : `₹${t.entry_fee}`;
+    const entryFeeText = t.entry_fee === 0 ? 'FREE' : `\u20B9${t.entry_fee}`;
 
     return `
-        <div class="card fade-in" style="animation-delay:${Math.min(index * 0.08, 0.5)}s">
+        <div class="card fade-in" style="animation-delay:${Math.min(index * 0.08, 0.5)}s" onclick="openTournamentDetails(event, ${t.id})">
             <h3>${t.name}</h3>
             <p><strong>${t.sport}</strong> | ${t.mode}</p>
-            <p>📍 ${distanceText}</p>
-            <p>📅 ${t.date}</p>
-            <p>💰 ${entryFeeText}</p>
-            <button onclick="registerTournament(${t.id})" class="primary-btn">Register</button>
+            <p>Location: ${distanceText}</p>
+            <p>Date: ${t.date}</p>
+            <p>Fee: ${entryFeeText}</p>
+            <button onclick="event.stopPropagation(); registerTournament(${t.id})" class="primary-btn">Register</button>
         </div>
     `;
 }
@@ -360,7 +364,7 @@ function initMaps() {
     // Initialize discover map
     discoverMap = L.map('discover-map').setView([DEFAULT_CENTER.lat, DEFAULT_CENTER.lng], 11);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '© OpenStreetMap contributors'
+        attribution: 'Â© OpenStreetMap contributors'
     }).addTo(discoverMap);
 
     discoverGeocoder = L.Control.geocoder({
@@ -382,7 +386,7 @@ function initMaps() {
     // Initialize organizer map
     organizerMap = L.map('organizer-map').setView([DEFAULT_CENTER.lat, DEFAULT_CENTER.lng], 11);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '© OpenStreetMap contributors'
+        attribution: 'Â© OpenStreetMap contributors'
     }).addTo(organizerMap);
 
     organizerGeocoder = L.Control.geocoder({
@@ -396,8 +400,7 @@ function initMaps() {
         queryMinLength: 1
     }).on('markgeocode', function(e) {
         const latlng = e.geocode.center;
-        organizerLocationInput.value = e.geocode.name;
-        organizerCoordsEl.textContent = `${latlng.lat.toFixed(6)}, ${latlng.lng.toFixed(6)}`;
+        setOrganizerLocation(latlng.lat, latlng.lng, true, e.geocode.name);
     }).addTo(organizerMap);
 
     // Map click handlers
@@ -409,9 +412,8 @@ function initMaps() {
 
     organizerMap.on('click', function(event) {
         const latlng = event.latlng;
-        organizerLocationInput.value = `${latlng.lat.toFixed(6)}, ${latlng.lng.toFixed(6)}`;
-        organizerCoordsEl.textContent = `${latlng.lat.toFixed(6)}, ${latlng.lng.toFixed(6)}`;
-        updateOrganizerMarker(latlng.lat, latlng.lng, false);
+        const coordAddress = `${latlng.lat.toFixed(6)}, ${latlng.lng.toFixed(6)}`;
+        setOrganizerLocation(latlng.lat, latlng.lng, false, coordAddress);
     });
 
     if (currentPosition) {
@@ -419,6 +421,53 @@ function initMaps() {
         syncOrganizerLocation(true);
     }
 }
+
+function syncOrganizerMapFullscreenUI(isFullscreen) {
+    if (!organizerMapElement || !organizerMapFullscreenBtn) {
+        return;
+    }
+
+    organizerMapElement.classList.toggle('organizer-map-fullscreen', isFullscreen);
+    document.body.classList.toggle('organizer-map-fullscreen-lock', isFullscreen);
+    organizerMapFullscreenBtn.textContent = isFullscreen ? 'Exit Fullscreen' : 'Fullscreen Map';
+
+    if (organizerMap) {
+        setTimeout(() => organizerMap.invalidateSize(), 120);
+    }
+}
+
+function toggleOrganizerMapFullscreen() {
+    if (!organizerMapElement) {
+        return;
+    }
+
+    const isFullscreenNow = document.fullscreenElement === organizerMapElement;
+    if (isFullscreenNow) {
+        if (document.exitFullscreen) {
+            document.exitFullscreen();
+        }
+        syncOrganizerMapFullscreenUI(false);
+        return;
+    }
+
+    if (organizerMapElement.requestFullscreen) {
+        organizerMapElement.requestFullscreen().then(() => {
+            syncOrganizerMapFullscreenUI(true);
+        }).catch(() => {
+            syncOrganizerMapFullscreenUI(!organizerMapElement.classList.contains('organizer-map-fullscreen'));
+        });
+        return;
+    }
+
+    syncOrganizerMapFullscreenUI(!organizerMapElement.classList.contains('organizer-map-fullscreen'));
+}
+
+document.addEventListener('fullscreenchange', () => {
+    if (!organizerMapElement) {
+        return;
+    }
+    syncOrganizerMapFullscreenUI(document.fullscreenElement === organizerMapElement);
+});
 
 // Initialize maps when DOM is ready
 document.addEventListener('DOMContentLoaded', function() {
@@ -501,6 +550,9 @@ async function createTournament(event) {
 
     const payload = {
         name: document.getElementById('t-name').value.trim(),
+        venue_name: document.getElementById('t-venue-name').value.trim(),
+        venue_address: document.getElementById('t-location').value.trim(),
+        organizer_phone: document.getElementById('t-contact').value.trim(),
         sport: document.getElementById('t-sport').value.trim(),
         date: document.getElementById('t-date').value,
         entry_fee: Number(document.getElementById('t-fee').value),
@@ -529,6 +581,7 @@ async function createTournament(event) {
         document.getElementById('t-lng').value = '';
         organizerCoordsEl.textContent = 'No location selected';
         loadTournaments();
+        loadOrganizerRegistrations();
         switchTab('discover-view');
     } catch (err) {
         setMessage(err.message, true);
@@ -604,7 +657,73 @@ async function registerTournament(tournamentId) {
     }
 }
 
+async function loadOrganizerRegistrations() {
+    if (!organizerRegistrationListEl) {
+        return;
+    }
+
+    if (!authToken || !currentUser || currentUser.role !== 'organizer') {
+        organizerRegistrationListEl.innerHTML = '<p class="empty fade-in">Login as organizer to view registrations.</p>';
+        return;
+    }
+
+    try {
+        const res = await fetch(`${API_BASE}/organizer/registrations`, {
+            headers: { Authorization: `Bearer ${authToken}` },
+        });
+        const data = await readApiPayload(res);
+        if (!res.ok) {
+            if (handleAuthFailure(res.status, data)) {
+                return;
+            }
+            throw new Error(getApiError(data, 'Failed to load organizer registrations'));
+        }
+
+        if (!Array.isArray(data) || !data.length) {
+            organizerRegistrationListEl.innerHTML = '<p class="empty fade-in">No one has registered yet.</p>';
+            return;
+        }
+
+        organizerRegistrationListEl.innerHTML = data
+            .map((item, index) => {
+                const rows = Array.isArray(item.registrations) ? item.registrations : [];
+                const members = rows.length
+                    ? rows
+                          .map(
+                              (entry) => `
+                            <li>
+                                <span>${entry.user_name}</span>
+                                <small>${entry.user_email}</small>
+                            </li>
+                        `
+                          )
+                          .join('')
+                    : '<li><span>No registrations yet.</span></li>';
+
+                return `
+                    <div class="card fade-in" style="animation-delay:${Math.min(index * 0.08, 0.5)}s">
+                        <h3>${item.name}</h3>
+                        <p>${item.sport} | ${item.mode}</p>
+                        <p>Date: ${item.date}</p>
+                        <p><strong>${rows.length}</strong> registered</p>
+                        <ul class="organizer-registration-users">${members}</ul>
+                    </div>
+                `;
+            })
+            .join('');
+    } catch (err) {
+        setMessage(err.message, true);
+    }
+}
+
 window.registerTournament = registerTournament;
+// NEW FEATURE - DO NOT MODIFY EXISTING CODE
+window.openTournamentDetails = function openTournamentDetails(event, tournamentId) {
+    if (event && event.target && event.target.closest('button')) {
+        return;
+    }
+    window.location.href = `tournament.html?id=${encodeURIComponent(tournamentId)}`;
+};
 
 function attachEvents() {
     document.getElementById('register-form').addEventListener('submit', registerUser);
@@ -614,6 +733,12 @@ function attachEvents() {
     document.getElementById('radius').addEventListener('change', loadTournaments);
     document.getElementById('load-registrations-btn').addEventListener('click', loadRegistrations);
     applyDiscoverCoordsBtn.addEventListener('click', applyManualDiscoverCoords);
+    if (organizerMapFullscreenBtn) {
+        organizerMapFullscreenBtn.addEventListener('click', toggleOrganizerMapFullscreen);
+    }
+    if (loadOrganizerRegistrationsBtn) {
+        loadOrganizerRegistrationsBtn.addEventListener('click', loadOrganizerRegistrations);
+    }
 
     // New filter event listeners
     tournamentSearchInput.addEventListener('input', loadTournaments);
@@ -627,6 +752,9 @@ function attachEvents() {
             if (btn.dataset.tab === 'registrations-view') {
                 loadRegistrations();
             }
+            if (btn.dataset.tab === 'organizer-view') {
+                loadOrganizerRegistrations();
+            }
         });
     });
 
@@ -637,8 +765,57 @@ function attachEvents() {
 }
 
 (function init() {
+    if (!document.getElementById('discover-view')) {
+        return;
+    }
     attachEvents();
     updateAuthUI();
     requestLocationAndLoad();
 })();
+
+// NEW FEATURE - DO NOT MODIFY EXISTING CODE
+window.SportsPlatformVenue = {
+    createGoogleMapsUrl(latitude, longitude) {
+        return `https://www.google.com/maps?q=${encodeURIComponent(`${latitude},${longitude}`)}`;
+    },
+};
+
+// NEW FEATURE - DO NOT MODIFY EXISTING CODE
+function enableTournamentCardNavigation(list) {
+    const container = document.getElementById('tournament-list');
+    if (!container || !Array.isArray(list)) {
+        return;
+    }
+
+    const cards = container.querySelectorAll('.card');
+    cards.forEach((card, index) => {
+        const tournament = list[index];
+        if (!tournament) {
+            return;
+        }
+
+        if (card.dataset.detailBound === '1') {
+            return;
+        }
+
+        card.dataset.detailBound = '1';
+        card.dataset.tournamentId = String(tournament.id);
+        card.style.cursor = 'pointer';
+        card.title = 'View tournament details';
+
+        card.addEventListener('click', (event) => {
+            if (event.target.closest('button')) {
+                return;
+            }
+            window.location.href = `tournament.html?id=${encodeURIComponent(tournament.id)}`;
+        });
+    });
+}
+
+// NEW FEATURE - DO NOT MODIFY EXISTING CODE
+const _existingRenderTournaments = renderTournaments;
+renderTournaments = function wrappedRenderTournaments(list) {
+    _existingRenderTournaments(list);
+    enableTournamentCardNavigation(list);
+};
 

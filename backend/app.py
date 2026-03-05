@@ -4,8 +4,10 @@ from flask import Flask, request, jsonify
 from flask_jwt_extended import JWTManager, create_access_token, jwt_required, get_jwt_identity
 from flask_cors import CORS
 from werkzeug.security import generate_password_hash, check_password_hash
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 
-from models import db, User, Tournament, Registration
+from models import db, User, Tournament, Team, Registration, Comment
 from config import Config
 from utils import haversine
 
@@ -16,8 +18,152 @@ db.init_app(app)
 jwt = JWTManager(app)
 CORS(app)
 
+
+# NEW FEATURE - DO NOT MODIFY EXISTING CODE
+def run_safe_schema_updates():
+    columns_to_add = [
+        ("venue_name", "VARCHAR(255) NULL"),
+        ("venue_address", "TEXT NULL"),
+        ("organizer_phone", "VARCHAR(32) NULL"),
+        ("organizer_verified", "BOOLEAN NOT NULL DEFAULT 0"),
+    ]
+
+    for column_name, ddl in columns_to_add:
+        exists = db.session.execute(
+            text(
+                """
+                SELECT COUNT(*)
+                FROM information_schema.COLUMNS
+                WHERE TABLE_SCHEMA = DATABASE()
+                  AND TABLE_NAME = :table_name
+                  AND COLUMN_NAME = :column_name
+                """
+            ),
+            {"table_name": "tournaments", "column_name": column_name},
+        ).scalar()
+
+        if not exists:
+            db.session.execute(text(f"ALTER TABLE tournaments ADD COLUMN {column_name} {ddl}"))
+
+    db.session.commit()
+
+
+# NEW FEATURE - DO NOT MODIFY EXISTING CODE
+def ensure_comments_table():
+    db.session.execute(
+        text(
+            """
+            CREATE TABLE IF NOT EXISTS comments (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                tournament_id INT NOT NULL,
+                user_id INT NOT NULL,
+                comment_text TEXT NOT NULL,
+                created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                INDEX ix_comments_tournament_id (tournament_id),
+                INDEX ix_comments_user_id (user_id),
+                CONSTRAINT fk_comments_tournament FOREIGN KEY (tournament_id) REFERENCES tournaments(id),
+                CONSTRAINT fk_comments_user FOREIGN KEY (user_id) REFERENCES users(id)
+            ) ENGINE=InnoDB
+            """
+        )
+    )
+    db.session.commit()
+
+
+# NEW FEATURE - DO NOT MODIFY EXISTING CODE
+def ensure_comments_table_healthy():
+    ensure_comments_table()
+    try:
+        db.session.execute(text("SELECT 1 FROM comments LIMIT 1"))
+    except SQLAlchemyError as exc:
+        db.session.rollback()
+        error_text = str(exc).lower()
+        if "doesn't exist in engine" in error_text or "1932" in error_text:
+            db.session.execute(text("DROP TABLE IF EXISTS comments"))
+            db.session.commit()
+            ensure_comments_table()
+            return
+        raise
+
+
+# NEW FEATURE - DO NOT MODIFY EXISTING CODE
+def seed_new_feature_sample_data():
+    organizer_email = 'sample.organizer@sports.local'
+    organizer = User.query.filter_by(email=organizer_email).first()
+    if not organizer:
+        organizer = User(
+            name='Sample Organizer',
+            email=organizer_email,
+            password=generate_password_hash('sample1234'),
+            role='organizer',
+            latitude=19.0760,
+            longitude=72.8777,
+        )
+        db.session.add(organizer)
+        db.session.flush()
+
+    sample_map = {
+        'Basketball Championship': {
+            'venue_name': 'Downtown Indoor Arena',
+            'venue_address': '42 City Center Plaza, Manhattan, New York, NY 10001',
+            'organizer_phone': '+1-555-0101',
+            'organizer_verified': True,
+        },
+        'Soccer Open Cup': {
+            'venue_name': 'Midtown Turf Ground',
+            'venue_address': '78 8th Avenue, Midtown, New York, NY 10018',
+            'organizer_phone': '+1-555-0102',
+            'organizer_verified': True,
+        },
+        'Mumbai Football Cup': {
+            'venue_name': 'Shivaji Sports Complex',
+            'venue_address': 'Senapati Bapat Marg, Dadar West, Mumbai, Maharashtra 400028',
+            'organizer_phone': '+91-90000-11111',
+            'organizer_verified': True,
+        },
+    }
+
+    tournaments = Tournament.query.all()
+    for tournament in tournaments:
+        sample = sample_map.get(tournament.name, None)
+        if sample:
+            if not tournament.venue_name:
+                tournament.venue_name = sample['venue_name']
+            if not tournament.venue_address:
+                tournament.venue_address = sample['venue_address']
+            if not tournament.organizer_phone:
+                tournament.organizer_phone = sample['organizer_phone']
+            if not tournament.organizer_verified:
+                tournament.organizer_verified = sample['organizer_verified']
+        else:
+            if not tournament.venue_name:
+                tournament.venue_name = f'{tournament.name} Main Venue'
+            if not tournament.venue_address:
+                tournament.venue_address = 'Venue address to be announced by organizer'
+            if not tournament.organizer_phone:
+                tournament.organizer_phone = '+1-555-0199'
+
+        if not tournament.organizer_id:
+            tournament.organizer_id = organizer.id
+
+    db.session.commit()
+
+
 with app.app_context():
-    db.create_all()
+    # NEW FEATURE - DO NOT MODIFY EXISTING CODE
+    User.__table__.create(bind=db.engine, checkfirst=True)
+    Tournament.__table__.create(bind=db.engine, checkfirst=True)
+    Team.__table__.create(bind=db.engine, checkfirst=True)
+    Registration.__table__.create(bind=db.engine, checkfirst=True)
+    # NEW FEATURE - DO NOT MODIFY EXISTING CODE
+    run_safe_schema_updates()
+    # NEW FEATURE - DO NOT MODIFY EXISTING CODE
+    try:
+        ensure_comments_table_healthy()
+    except SQLAlchemyError:
+        db.session.rollback()
+    # NEW FEATURE - DO NOT MODIFY EXISTING CODE
+    seed_new_feature_sample_data()
 
 
 def json_error(message, code=400):
@@ -40,6 +186,28 @@ def parse_float(value, field):
         return float(value)
     except (TypeError, ValueError):
         raise ValueError(f'Invalid {field}')
+
+
+# NEW FEATURE - DO NOT MODIFY EXISTING CODE
+def tournament_to_detail_payload(tournament):
+    organizer = User.query.get(tournament.organizer_id) if tournament.organizer_id else None
+    return {
+        'id': tournament.id,
+        'name': tournament.name,
+        'sport': tournament.sport,
+        'date': tournament.date.isoformat(),
+        'entry_fee': float(tournament.entry_fee),
+        'mode': tournament.mode,
+        'latitude': tournament.latitude,
+        'longitude': tournament.longitude,
+        'venue_name': tournament.venue_name or tournament.name,
+        'venue_address': tournament.venue_address or 'Address not provided',
+        'organizer': {
+            'id': organizer.id if organizer else None,
+            'name': organizer.name if organizer else 'Unknown organizer',
+            'email': organizer.email if organizer else None,
+        },
+    }
 
 
 @app.route('/health', methods=['GET'])
@@ -231,6 +399,14 @@ def create_tournament():
             latitude=float(data.get('latitude')),
             longitude=float(data.get('longitude')),
             organizer_id=organizer.id,
+            # NEW FEATURE - DO NOT MODIFY EXISTING CODE
+            venue_name=(data.get('venue_name') or '').strip() or None,
+            # NEW FEATURE - DO NOT MODIFY EXISTING CODE
+            venue_address=(data.get('venue_address') or '').strip() or None,
+            # NEW FEATURE - DO NOT MODIFY EXISTING CODE
+            organizer_phone=(data.get('organizer_phone') or '').strip() or None,
+            # NEW FEATURE - DO NOT MODIFY EXISTING CODE
+            organizer_verified=bool(data.get('organizer_verified', False)),
         )
     except ValueError:
         return json_error('Invalid tournament payload')
@@ -245,6 +421,101 @@ def create_tournament():
     db.session.commit()
 
     return jsonify({'message': 'Tournament created', 'id': tournament.id}), 201
+
+
+# NEW FEATURE - DO NOT MODIFY EXISTING CODE
+@app.route('/tournament/<int:tournament_id>', methods=['GET'])
+def get_tournament_details(tournament_id):
+    tournament = Tournament.query.get(tournament_id)
+    if not tournament:
+        return json_error('Tournament not found', 404)
+    return jsonify(tournament_to_detail_payload(tournament))
+
+
+# NEW FEATURE - DO NOT MODIFY EXISTING CODE
+@app.route('/tournament/<int:tournament_id>/organizer-contact', methods=['GET'])
+@jwt_required()
+def get_organizer_contact(tournament_id):
+    tournament = Tournament.query.get(tournament_id)
+    if not tournament:
+        return json_error('Tournament not found', 404)
+
+    organizer = User.query.get(tournament.organizer_id) if tournament.organizer_id else None
+    organizer_name = organizer.name if organizer else 'Unknown organizer'
+    organizer_email = organizer.email if organizer else 'Not available'
+
+    return jsonify(
+        {
+            'organizer_name': organizer_name,
+            'phone': tournament.organizer_phone or 'Not provided',
+            'email': organizer_email,
+            'verified': bool(tournament.organizer_verified),
+        }
+    )
+
+
+# NEW FEATURE - DO NOT MODIFY EXISTING CODE
+@app.route('/tournament/<int:tournament_id>/comments', methods=['GET'])
+def get_tournament_comments(tournament_id):
+    ensure_comments_table_healthy()
+
+    tournament = Tournament.query.get(tournament_id)
+    if not tournament:
+        return json_error('Tournament not found', 404)
+
+    comment_rows = (
+        db.session.query(Comment, User)
+        .join(User, User.id == Comment.user_id)
+        .filter(Comment.tournament_id == tournament_id)
+        .order_by(Comment.created_at.desc())
+        .all()
+    )
+
+    return jsonify(
+        [
+            {
+                'id': comment.id,
+                'tournament_id': comment.tournament_id,
+                'user_id': user.id,
+                'user_name': user.name,
+                'comment_text': comment.comment_text,
+                'created_at': comment.created_at.isoformat(),
+            }
+            for comment, user in comment_rows
+        ]
+    )
+
+
+# NEW FEATURE - DO NOT MODIFY EXISTING CODE
+@app.route('/tournament/<int:tournament_id>/comments', methods=['POST'])
+@jwt_required()
+def post_tournament_comment(tournament_id):
+    ensure_comments_table_healthy()
+
+    user_id = int(get_jwt_identity())
+    user = User.query.get(user_id)
+    if not user:
+        return json_error('User not found', 404)
+
+    tournament = Tournament.query.get(tournament_id)
+    if not tournament:
+        return json_error('Tournament not found', 404)
+
+    data = request.get_json(silent=True) or {}
+    comment_text = (data.get('comment_text') or '').strip()
+    if not comment_text:
+        return json_error('comment_text is required')
+
+    new_comment = Comment(
+        tournament_id=tournament_id,
+        user_id=user_id,
+        comment_text=comment_text,
+    )
+
+    db.session.add(new_comment)
+    db.session.commit()
+
+    return jsonify({'message': 'Comment added', 'comment_id': new_comment.id}), 201
 
 
 @app.route('/tournaments/<int:tournament_id>/register', methods=['POST'])
@@ -276,6 +547,51 @@ def register_tournament(tournament_id):
     db.session.commit()
 
     return jsonify({'message': 'Registration successful'}), 201
+
+
+@app.route('/organizer/registrations', methods=['GET'])
+@jwt_required()
+def organizer_registrations():
+    user_id = int(get_jwt_identity())
+    organizer = User.query.get(user_id)
+    if not organizer:
+        return json_error('User not found', 404)
+
+    if organizer.role != 'organizer':
+        return json_error('Only organizer can view this data', 403)
+
+    entries = (
+        db.session.query(Registration, Tournament, User)
+        .join(Tournament, Tournament.id == Registration.tournament_id)
+        .join(User, User.id == Registration.user_id)
+        .filter(Tournament.organizer_id == user_id)
+        .order_by(Tournament.date.asc(), Registration.id.asc())
+        .all()
+    )
+
+    grouped = {}
+    for registration, tournament, player in entries:
+        if tournament.id not in grouped:
+            grouped[tournament.id] = {
+                'tournament_id': tournament.id,
+                'name': tournament.name,
+                'sport': tournament.sport,
+                'mode': tournament.mode,
+                'date': tournament.date.isoformat(),
+                'registrations': [],
+            }
+
+        grouped[tournament.id]['registrations'].append(
+            {
+                'registration_id': registration.id,
+                'user_id': player.id,
+                'user_name': player.name,
+                'user_email': player.email,
+                'team_id': registration.team_id,
+            }
+        )
+
+    return jsonify(list(grouped.values()))
 
 
 @app.route('/my-registrations', methods=['GET'])

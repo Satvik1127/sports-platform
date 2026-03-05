@@ -1,4 +1,4 @@
-:root {
+﻿:root {
     --bg: #060b15;
     --panel: rgba(12, 22, 38, 0.85);
     --panel-border: rgba(255, 255, 255, 0.15);
@@ -43,12 +43,12 @@ body {
     z-index: 0;
     opacity: 0.12;
     background-image:
-        url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y="50" font-size="40" fill="white">⚽</text></svg>'),
-        url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y="50" font-size="40" fill="white">🏀</text></svg>'),
-        url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y="50" font-size="40" fill="white">🏏</text></svg>'),
-        url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y="50" font-size="40" fill="white">�</text></svg>'),
-        url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y="50" font-size="40" fill="white">🎾</text></svg>'),
-        url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y="50" font-size="40" fill="white">�</text></svg>');
+        url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y="50" font-size="40" fill="white">&#9917;</text></svg>'),
+        url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y="50" font-size="40" fill="white">&#127936;</text></svg>'),
+        url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y="50" font-size="40" fill="white">&#127951;</text></svg>'),
+        url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><g fill="none" stroke="white" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><rect x="42" y="16" width="14" height="42" rx="3"/><line x1="42" y1="30" x2="56" y2="30"/><line x1="42" y1="42" x2="56" y2="42"/><rect x="46" y="58" width="6" height="18" rx="2"/><circle cx="30" cy="68" r="5"/></g></svg>'),
+        url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y="50" font-size="40" fill="white">&#127934;</text></svg>'),
+        url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><g fill="none" stroke="white" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" transform="rotate(-20 50 50)"><rect x="42" y="16" width="14" height="42" rx="3"/><line x1="42" y1="30" x2="56" y2="30"/><line x1="42" y1="42" x2="56" y2="42"/><rect x="46" y="58" width="6" height="18" rx="2"/></g><circle cx="66" cy="68" r="5" fill="none" stroke="white" stroke-width="6"/></svg>');
     background-position: 
         10% 15%, 85% 25%, 30% 85%, 70% 80%, 
         20% 50%, 80% 55%;
@@ -563,6 +563,57 @@ line-height: 1.6;
     color: var(--muted);
 }
 
+.organizer-map-toolbar {
+    display: flex;
+    justify-content: flex-end;
+}
+
+.organizer-registrations {
+    margin-top: 20px;
+}
+
+.organizer-registration-users {
+    margin: 10px 0 0;
+    padding-left: 18px;
+}
+
+.organizer-registration-users li {
+    margin: 8px 0;
+    color: var(--muted);
+}
+
+.organizer-registration-users small {
+    display: block;
+    color: var(--text);
+    opacity: 0.8;
+}
+
+#organizer-map.organizer-map-fullscreen {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    margin: 0;
+    border-radius: 0;
+    z-index: 9999;
+}
+
+body.organizer-map-fullscreen-lock {
+    overflow: hidden;
+}
+
+.leaflet-control-geocoder-form input,
+.leaflet-control-geocoder-form input[type="text"] {
+    color: #1b1f2a;
+    background: #ffffff;
+}
+
+.leaflet-control-geocoder-form input::placeholder,
+.leaflet-control-geocoder-form input[type="text"]::placeholder {
+    color: #687387;
+    opacity: 1;
+}
+
 @media (max-width: 960px) {
     .app-shell {
         grid-template-columns: 1fr;
@@ -577,3 +628,4 @@ line-height: 1.6;
         flex-direction: column;
     }
 }
+

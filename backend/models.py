@@ -1,4 +1,5 @@
 from flask_sqlalchemy import SQLAlchemy
+from datetime import datetime
 
 
 db = SQLAlchemy()
@@ -28,6 +29,14 @@ class Tournament(db.Model):
     latitude = db.Column(db.Float, nullable=False)
     longitude = db.Column(db.Float, nullable=False)
     organizer_id = db.Column(db.Integer, db.ForeignKey('users.id'))
+    # NEW FEATURE - DO NOT MODIFY EXISTING CODE
+    venue_name = db.Column(db.String(255))
+    # NEW FEATURE - DO NOT MODIFY EXISTING CODE
+    venue_address = db.Column(db.Text)
+    # NEW FEATURE - DO NOT MODIFY EXISTING CODE
+    organizer_phone = db.Column(db.String(32))
+    # NEW FEATURE - DO NOT MODIFY EXISTING CODE
+    organizer_verified = db.Column(db.Boolean, nullable=False, default=False)
 
 
 class Team(db.Model):
@@ -53,3 +62,14 @@ class Registration(db.Model):
     __table_args__ = (
         db.UniqueConstraint('user_id', 'tournament_id', name='uq_user_tournament'),
     )
+
+
+# NEW FEATURE - DO NOT MODIFY EXISTING CODE
+class Comment(db.Model):
+    __tablename__ = 'comments'
+
+    id = db.Column(db.Integer, primary_key=True)
+    tournament_id = db.Column(db.Integer, db.ForeignKey('tournaments.id'), nullable=False, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False, index=True)
+    comment_text = db.Column(db.Text, nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)

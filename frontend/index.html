@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -7,19 +7,19 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link href="css/style.css" rel="stylesheet">
+    <link href="css/style.css?v=5" rel="stylesheet">
 </head>
 <body>
     <div id="particles" aria-hidden="true"></div>
     <div class="bg-motion" aria-hidden="true">
-        <span class="sports-equipment cricket-ball">🏏</span>
-        <span class="sports-equipment football">⚽</span>
-        <span class="sports-equipment basketball">🏀</span>
-        <span class="sports-equipment tennis-ball">🎾</span>
-        <span class="sports-equipment baseball">⚾</span>
-        <span class="sports-equipment volleyball">🏐</span>
-        <span class="sports-equipment cricket-bat">🏏</span>
-        <span class="sports-equipment football-gloves">🧤</span>
+        <span class="sports-equipment cricket-ball">&#127951;</span>
+        <span class="sports-equipment football">&#9917;</span>
+        <span class="sports-equipment basketball">&#127936;</span>
+        <span class="sports-equipment tennis-ball">&#127934;</span>
+        <span class="sports-equipment baseball">&#9918;</span>
+        <span class="sports-equipment volleyball">&#127952;</span>
+        <span class="sports-equipment cricket-bat">&#127951;</span>
+        <span class="sports-equipment football-gloves">&#127951;</span>
     </div>
 
     <div class="app-shell fade-in">
@@ -83,10 +83,10 @@
                     <select id="fee-filter">
                         <option value="">All Entry Fees</option>
                         <option value="free">Free</option>
-                        <option value="0-500">Under ₹500</option>
-                        <option value="500-1000">₹500-₹1000</option>
-                        <option value="1000-2000">₹1000-₹2000</option>
-                        <option value="2000+">Over ₹2000</option>
+                        <option value="0-500">Under &#8377;500</option>
+                        <option value="500-1000">&#8377;500-&#8377;1000</option>
+                        <option value="1000-2000">&#8377;1000-&#8377;2000</option>
+                        <option value="2000+">Over &#8377;2000</option>
                     </select>
                     <button id="clear-filters" class="ghost">Clear Filters</button>
                 </div>
@@ -131,6 +131,7 @@
                 <h3>Create Tournament</h3>
                 <form id="create-tournament-form" class="create-grid">
                     <input type="text" id="t-name" placeholder="Tournament name" required>
+                    <input type="text" id="t-venue-name" placeholder="Venue name" required>
                     <input type="text" id="t-sport" placeholder="Sport" required>
                     <input type="date" id="t-date" required>
                     <input type="number" id="t-fee" placeholder="Entry fee" min="0" step="0.01" required>
@@ -138,13 +139,24 @@
                         <option value="individual">Individual</option>
                         <option value="team">Team</option>
                     </select>
-                    <input type="text" id="t-location" placeholder="Search tournament location" required>
+                    <input type="text" id="t-location" placeholder="Venue address / search location" required>
+                    <input type="text" id="t-contact" placeholder="Organizer contact number" required>
                     <input type="number" id="t-lat" placeholder="Latitude" step="0.000001">
                     <input type="number" id="t-lng" placeholder="Longitude" step="0.000001">
                     <p id="t-location-coords" class="coord-hint">No location selected</p>
+                    <div class="organizer-map-toolbar">
+                        <button type="button" id="organizer-map-fullscreen" class="ghost">Fullscreen Map</button>
+                    </div>
                     <div id="organizer-map" class="map-canvas"></div>
                     <button type="submit">Publish Tournament</button>
                 </form>
+                <div class="organizer-registrations">
+                    <div class="view-head">
+                        <h3>Who Registered</h3>
+                        <button id="load-organizer-registrations-btn" class="ghost" type="button">Refresh</button>
+                    </div>
+                    <div id="organizer-registration-list" class="cards"></div>
+                </div>
             </section>
         </main>
     </div>
@@ -153,6 +165,7 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <link rel="stylesheet" href="https://unpkg.com/leaflet-control-geocoder@2.4.0/dist/Control.Geocoder.css" />
     <script src="https://unpkg.com/leaflet-control-geocoder@2.4.0/dist/Control.Geocoder.js"></script>
-    <script src="js/app.js?v=3"></script>
+    <script src="js/app.js?v=7"></script>
 </body>
 </html>
+
